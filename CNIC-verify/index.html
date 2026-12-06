@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CM You Games Selection Website</title>
+<style>
+:root{--ink:#10243e;--sky:#1d6fe8;--grass:#17b26a;--red:#e5484d;--sun:#ffc83d;--paper:#f3f7fd;--card:#fff;--muted:#5d6f86}
+@media (prefers-color-scheme:dark){:root{--ink:#eaf1fb;--paper:#0d1726;--card:#14233a;--muted:#9bb0cb}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:"Trebuchet MS","Segoe UI",sans-serif;color:var(--ink);background:var(--paper);display:grid;place-items:center;padding:24px;
+background-image:radial-gradient(circle at 12% 18%,rgba(29,111,232,.18),transparent 40%),radial-gradient(circle at 88% 82%,rgba(255,200,61,.22),transparent 40%)}
+main{width:min(460px,100%);background:var(--card);border-radius:22px;padding:34px 30px;box-shadow:0 18px 50px rgba(16,36,62,.18);border-top:8px solid var(--sky)}
+h1{margin:0 0 6px;font-size:1.7rem;line-height:1.15;letter-spacing:-.5px}
+h1 span{color:var(--sky)}
+p.sub{margin:0 0 26px;color:var(--muted)}
+label{font-weight:700;display:block;margin-bottom:8px}
+input{width:100%;font:inherit;font-size:1.25rem;letter-spacing:2px;padding:14px 16px;border-radius:12px;border:2px solid #c5d3e6;background:transparent;color:inherit}
+input:focus{outline:3px solid rgba(29,111,232,.35);border-color:var(--sky)}
+button.go{margin-top:16px;width:100%;font:inherit;font-weight:700;font-size:1.05rem;padding:14px;border:0;border-radius:12px;background:var(--sky);color:#fff;cursor:pointer}
+button.go:hover{filter:brightness(1.1)}
+.hint{margin-top:14px;font-size:.85rem;color:var(--muted)}
+#fileRow{display:none;margin-top:16px;padding:12px;border-radius:12px;background:rgba(255,200,61,.2);font-size:.9rem}
+.overlay{position:fixed;inset:0;background:rgba(10,20,35,.6);display:none;place-items:center;padding:20px;z-index:10}
+.overlay.show{display:grid}
+.modal{background:var(--card);border-radius:24px;padding:36px 30px;width:min(420px,100%);text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.badge{width:96px;height:96px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center}
+.badge.ok{background:var(--grass)}.badge.no{background:var(--red)}
+.badge svg{width:52px;height:52px;stroke:#fff;stroke-width:6;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:draw .5s .25s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.modal h2{margin:0 0 8px}
+.modal p{margin:0 0 22px;color:var(--muted)}
+.modal button{font:inherit;font-weight:700;padding:12px 30px;border:0;border-radius:12px;background:var(--ink);color:var(--paper);cursor:pointer}
+.details{margin:0 0 22px;text-align:left;border-radius:14px;background:rgba(29,111,232,.08);padding:6px 16px}
+.details div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid rgba(93,111,134,.25)}
+.details div:last-child{border:0}
+.details dt{color:var(--muted);font-size:.9rem}
+.details dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.lock{position:fixed;top:16px;right:16px;width:48px;height:48px;border-radius:50%;border:0;cursor:pointer;background:var(--card);color:var(--ink);box-shadow:0 6px 18px rgba(16,36,62,.2);display:grid;place-items:center;z-index:5}
+.lock:hover{background:var(--sun)}
+.lock.open{background:var(--grass);color:#fff}
+.lock svg{width:24px;height:24px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.lock:focus-visible,.modal button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+#pass{text-align:center;margin-bottom:8px}
+#passErr{color:var(--red);min-height:1.3em;font-size:.9rem;margin:0 0 14px}
+.row{display:flex;gap:10px;justify-content:center}
+.row .ghost{background:transparent;color:var(--ink);border:2px solid #c5d3e6}
+@media (prefers-reduced-motion:reduce){.modal,.badge svg{animation:none;stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<button class="lock" id="lock" aria-label="Admin lock: enter passcode to show details" title="Enter passcode"></button>
+<main>
+  <h1>CM You Games <span>Selection</span> Website</h1>
+  <p class="sub">Enter your CNIC to confirm your selection.</p>
+  <label for="cnic">CNIC number</label>
+  <input id="cnic" inputmode="numeric" maxlength="15" placeholder="35202-1234567-1" autocomplete="off">
+  <button class="go" id="check">Check selection</button>
+  <p class="hint" id="hint">13 digits. Dashes are added for you.</p>
+  <div id="fileRow">The browser blocked reading <b>student.json</b> directly. Pick the file here:
+    <input type="file" id="file" accept=".json" style="font-size:.9rem;letter-spacing:0;margin-top:8px"></div>
+</main>
+
+<div class="overlay" id="passOverlay" role="dialog" aria-modal="true">
+  <div class="modal">
+    <h2>Enter passcode</h2>
+    <p>Unlock to see full student details.</p>
+    <input id="pass" type="password" autocomplete="off" placeholder="Passcode">
+    <p id="passErr"></p>
+    <div class="row"><button class="ghost" id="passCancel">Cancel</button><button id="passOk">Unlock</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="badge" id="badge"></div>
+    <h2 id="mTitle"></h2>
+    <p id="mText"></p>
+    <dl class="details" id="details" hidden></dl>
+    <button id="close">Close</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const PASSCODE = "1234";   // <-- change this to your own passcode
+let unlocked = false;
+const ICON_LOCKED = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const ICON_OPEN = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
+function renderLock(){
+  $("lock").innerHTML = unlocked ? ICON_OPEN : ICON_LOCKED;
+  $("lock").classList.toggle("open", unlocked);
+  $("lock").title = unlocked ? "Details unlocked (click to lock)" : "Enter passcode";
+}
+renderLock();
+$("lock").addEventListener("click", () => {
+  if (unlocked) { unlocked = false; renderLock(); return; }
+  $("pass").value = ""; $("passErr").textContent = "";
+  $("passOverlay").classList.add("show"); $("pass").focus();
+});
+function tryUnlock(){
+  if ($("pass").value === PASSCODE) {
+    unlocked = true; renderLock(); $("passOverlay").classList.remove("show");
+  } else { $("passErr").textContent = "Wrong passcode. Try again."; $("pass").select(); }
+}
+$("passOk").addEventListener("click", tryUnlock);
+$("pass").addEventListener("keydown", e => { if (e.key==="Enter") tryUnlock(); });
+$("passCancel").addEventListener("click", () => $("passOverlay").classList.remove("show"));
+let students = null;
+const digits = s => String(s||"").replace(/\D/g,"");
+
+$("cnic").addEventListener("input", e => {
+  const d = digits(e.target.value).slice(0,13);
+  let out = d.slice(0,5);
+  if (d.length>5) out += "-" + d.slice(5,12);
+  if (d.length>12) out += "-" + d.slice(12);
+  e.target.value = out;
+});
+$("cnic").addEventListener("keydown", e => { if(e.key==="Enter") check(); });
+$("check").addEventListener("click", check);
+$("close").addEventListener("click", () => $("overlay").classList.remove("show"));
+
+async function load(){
+  if (students) return students;
+  try {
+    const r = await fetch("student.json");
+    if(!r.ok) throw 0;
+    students = await r.json();
+  } catch { $("fileRow").style.display="block"; }
+  return students;
+}
+$("file").addEventListener("change", async e => {
+  try { students = JSON.parse(await e.target.files[0].text()); $("fileRow").style.display="none"; check(); }
+  catch { show(false,"Invalid file","This file is not valid JSON."); }
+});
+
+const FIELDS = [
+  ["Name",        ["name","First Name"]],
+  ["Father's name",["father","Last Name / Father Name"]],
+  ["CNIC / B-Form",["cnic","CNIC / B-Form"]],
+  ["Gender",      ["gender","Gender"]],
+  ["Phone number",["phone","Contact No"]],
+  ["Game category",["sport","Sport"]],
+  ["Institution", ["institution","Institution Name"]]
+];
+const pick = (s,keys) => { for (const k of keys) if (s[k]) return s[k]; return "-"; };
+
+function show(ok,title,text,student){
+  $("badge").className = "badge " + (ok?"ok":"no");
+  $("badge").innerHTML = ok
+    ? '<svg viewBox="0 0 52 52"><path d="M12 27l10 10 19-21"/></svg>'
+    : '<svg viewBox="0 0 52 52"><path d="M14 14l24 24M38 14L14 38"/></svg>';
+  $("mTitle").textContent = title; $("mText").textContent = text;
+  const dl = $("details"); dl.innerHTML = "";
+  if (student) {
+    FIELDS.forEach(([label,keys]) => {
+      const row = document.createElement("div");
+      const dt = document.createElement("dt"); dt.textContent = label;
+      const dd = document.createElement("dd"); dd.textContent = pick(student,keys);
+      row.append(dt,dd); dl.append(row);
+    });
+  }
+  dl.hidden = !student;
+  $("overlay").classList.add("show");
+}
+
+async function check(){
+  const d = digits($("cnic").value);
+  if (d.length !== 13) return show(false,"Incomplete CNIC","Enter all 13 digits of your CNIC.");
+  const list = await load();
+  if (!list) return;
+  const arr = Array.isArray(list) ? list : (list.students || []);
+  const hit = arr.find(s => digits(typeof s==="object" ? pick(s,["cnic","CNIC / B-Form"]) : s) === d);
+  hit && typeof hit==="object"
+    ? show(true,"Selection confirmed","You are registered for CM You Games.", unlocked ? hit : null)
+    : show(false,"Not found","This CNIC is not in the student list.");
+}
+</script>
+</body>
+</html>
